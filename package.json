@@ -1,0 +1,21 @@
+{
+  "name": "simple-nodejs-app",
+  "version": "1.0.0",
+  "description": "A simple Node.js HTTP server project",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "mocha index.test.js"
+  },
+  "keywords": [
+    "nodejs",
+    "http"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^5.3.0"
+  },
+  "devDependencies": {
+    "mocha": "^12.0.3"
+  }
+}
