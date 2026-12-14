@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Node.js + Express Control Center</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: rgba(17, 25, 40, 0.78);
+      --surface-2: rgba(10, 15, 28, 0.75);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-hover: rgba(56, 189, 248, 0.45);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 2rem 1.25rem 3rem;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        radial-gradient(600px circle at 15% 10%, rgba(56, 189, 248, 0.16), transparent 60%),
+        radial-gradient(550px circle at 85% 20%, rgba(129, 140, 248, 0.15), transparent 60%),
+        radial-gradient(500px circle at 50% 90%, rgba(34, 197, 94, 0.08), transparent 60%);
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      max-width: 1040px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.9rem;
+    }
+
+    .logo {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #070b14;
+      font-size: 1.1rem;
+      box-shadow: 0 8px 24px rgba(56, 189, 248, 0.25);
+    }
+
+    .brand h1 {
+      font-size: 1.2rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 0.15rem;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 0.4rem 0.85rem;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.14);
+      color: var(--ok);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+    }
+
+    .badge.error {
+      background: rgba(239, 68, 68, 0.14);
+      color: var(--err);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 10px currentColor;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+
+    .toggle-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      padding: 0.4rem 0.75rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .toggle-label input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+    }
+
+    .card {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.1rem;
+    }
+
+    .card.full { grid-column: 1 / -1; }
+
+    .card-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .card-title h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .pill {
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    .stat {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 0.85rem 1rem;
+      transition: border-color 0.2s ease;
+    }
+
+    .stat:hover { border-color: var(--border-hover); }
+
+    .stat-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 0.35rem;
+    }
+
+    .stat-value {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .input-row {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      min-width: 0;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.65rem 0.9rem;
+      color: var(--text);
+      font: inherit;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.6rem 1rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    button:hover {
+      border-color: var(--border-hover);
+      background: rgba(56, 189, 248, 0.1);
+    }
+
+    button:active { transform: translateY(1px); }
+
+    button.primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #070b14;
+      border: none;
+    }
+
+    button.primary:hover {
+      filter: brightness(1.08);
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+
+    .notes-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.55rem;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .note-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.65rem 0.9rem;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .note-text {
+      font-size: 0.9rem;
+      word-break: break-word;
+    }
+
+    .note-meta {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 0.2rem;
+    }
+
+    .delete-btn {
+      padding: 0.35rem 0.65rem;
+      font-size: 0.78rem;
+      color: var(--err);
+      border-color: rgba(239, 68, 68, 0.3);
+    }
+
+    .delete-btn:hover {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--err);
+    }
+
+    .endpoint-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .console {
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #cbd5e1;
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .console-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .status-tag {
+      font-weight: 700;
+      padding: 0.15rem 0.5rem;
+      border-radius: 6px;
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--ok);
+    }
+
+    .status-tag.err {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--err);
+    }
+
+    .empty {
+      color: var(--muted);
+      font-size: 0.88rem;
+      text-align: center;
+      padding: 1.25rem;
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+
+    @media (max-width: 768px) {
+      .layout { grid-template-columns: 1fr; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+
+  <main class="container">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">JS</div>
+        <div>
+          <h1>Node.js + Express Control Center</h1>
+          <p id="server-message">Connecting to Express backend...</p>
+        </div>
+      </div>
+
+      <div class="controls">
+        <span id="status-badge" class="badge">
+          <span class="dot"></span>
+          <span id="status-text">Checking...</span>
+        </span>
+        <span class="pill" id="latency-pill">Latency: —</span>
+        <label class="toggle-label">
+          <input type="checkbox" id="auto-refresh" checked />
+          Auto-sync (3s)
+        </label>
+        <button id="refresh-btn" type="button">Refresh</button>
+      </div>
+    </header>
+
+    <section class="card full">
+      <div class="card-title">
+        <h2>Live Server Telemetry</h2>
+        <span class="pill" id="sync-time">Last sync: —</span>
+      </div>
+      <div class="stats-grid">
+        <div class="stat">
+          <div class="stat-label">Health</div>
+          <div class="stat-value" id="health-val">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Uptime</div>
+          <div class="stat-value" id="uptime-val">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Memory (RSS)</div>
+          <div class="stat-value" id="memory-val">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Node Version</div>
+          <div class="stat-value" id="node-val">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Platform</div>
+          <div class="stat-value" id="platform-val">—</div>
+        </div>
+        <div class="stat">
+          <div class="stat-label">Notes Stored</div>
+          <div class="stat-value" id="notes-count-val">0</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="layout">
+      <div class="card">
+        <div class="card-title">
+          <h2>Server Notes (Live CRUD)</h2>
+          <span class="pill">POST /api/notes</span>
+        </div>
+        <form class="input-row" id="note-form">
+          <input type="text" id="note-input" placeholder="Write a note to save on the server..." maxlength="200" required />
+          <button class="primary" type="submit">Send</button>
+        </form>
+        <div class="notes-list" id="notes-list">
+          <div class="empty">No notes yet. Send one to the server!</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <h2>Interactive API Playground</h2>
+          <span class="pill">Live Fetch</span>
+        </div>
+        <div class="endpoint-buttons">
+          <button type="button" data-endpoint="/health">GET /health</button>
+          <button type="button" data-endpoint="/api/info">GET /api/info</button>
+          <button type="button" data-endpoint="/" data-json="true">GET / (JSON)</button>
+          <button type="button" data-endpoint="/unknown">GET /unknown (404)</button>
+        </div>
+        <form class="input-row" id="echo-form">
+          <input type="text" id="echo-input" placeholder="Send text to POST /api/echo..." />
+          <button type="submit">Echo</button>
+        </form>
+        <div class="console-bar">
+          <span id="console-meta">Click an endpoint or send an echo</span>
+          <button type="button" id="copy-btn">Copy JSON</button>
+        </div>
+        <pre class="console" id="console-output">{ "ready": true }</pre>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const statusBadge = document.getElementById("status-badge");
+    const statusText = document.getElementById("status-text");
+    const latencyPill = document.getElementById("latency-pill");
+    const autoRefresh = document.getElementById("auto-refresh");
+    const consoleOutput = document.getElementById("console-output");
+    const consoleMeta = document.getElementById("console-meta");
+
+    async function loadTelemetry() {
+      const start = performance.now();
+      try {
+        const res = await fetch("/api/info");
+        const ms = Math.round(performance.now() - start);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+
+        statusBadge.classList.remove("error");
+        statusText.textContent = "Online";
+        latencyPill.textContent = `Latency: ${ms} ms`;
+        document.getElementById("server-message").textContent = data.message;
+        document.getElementById("health-val").textContent = data.status.toUpperCase();
+        document.getElementById("uptime-val").textContent = `${data.uptimeSeconds}s`;
+        document.getElementById("memory-val").textContent = `${data.memoryMb} MB`;
+        document.getElementById("node-val").textContent = data.nodeVersion;
+        document.getElementById("platform-val").textContent = data.platform;
+        document.getElementById("sync-time").textContent =
+          `Last sync: ${new Date(data.timestamp).toLocaleTimeString()}`;
+      } catch (err) {
+        statusBadge.classList.add("error");
+        statusText.textContent = "Offline";
+        latencyPill.textContent = "Latency: —";
+        document.getElementById("health-val").textContent = "ERROR";
+      }
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    async function loadNotes() {
+      const res = await fetch("/api/notes");
+      const data = await res.json();
+      const list = document.getElementById("notes-list");
+      document.getElementById("notes-count-val").textContent = data.notes.length;
+
+      if (!data.notes.length) {
+        list.innerHTML = `<div class="empty">No notes yet. Send one to the server!</div>`;
+        return;
+      }
+
+      list.innerHTML = data.notes
+        .map(
+          (note) => `
+          <div class="note-item">
+            <div>
+              <div class="note-text">${escapeHtml(note.text)}</div>
+              <div class="note-meta">#${note.id} · ${new Date(note.createdAt).toLocaleTimeString()}</div>
+            </div>
+            <button class="delete-btn" type="button" data-delete-id="${note.id}">Delete</button>
+          </div>`
+        )
+        .join("");
+    }
+
+    async function callApi(url, options = {}) {
+      const start = performance.now();
+      const res = await fetch(url, options);
+      const ms = Math.round(performance.now() - start);
+      const body = await res.json();
+      const cls = res.ok ? "status-tag" : "status-tag err";
+      consoleMeta.innerHTML = `<span class="${cls}">${res.status}</span> ${options.method || "GET"} ${url} · ${ms} ms`;
+      consoleOutput.textContent = JSON.stringify(body, null, 2);
+    }
+
+    document.getElementById("refresh-btn").addEventListener("click", () => {
+      loadTelemetry();
+      loadNotes();
+    });
+
+    document.getElementById("note-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = document.getElementById("note-input");
+      const text = input.value.trim();
+      if (!text) return;
+
+      await fetch("/api/notes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      input.value = "";
+      await loadNotes();
+    });
+
+    document.getElementById("notes-list").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-delete-id]");
+      if (!btn) return;
+      await fetch(`/api/notes/${btn.dataset.deleteId}`, { method: "DELETE" });
+      await loadNotes();
+    });
+
+    document.querySelectorAll("[data-endpoint]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const headers = btn.dataset.json ? { Accept: "application/json" } : {};
+        callApi(btn.dataset.endpoint, { headers });
+      });
+    });
+
+    document.getElementById("echo-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const input = document.getElementById("echo-input");
+      const message = input.value.trim() || "Hello Express!";
+      callApi("/api/echo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message }),
+      });
+    });
+
+    document.getElementById("copy-btn").addEventListener("click", async () => {
+      await navigator.clipboard.writeText(consoleOutput.textContent);
+      const btn = document.getElementById("copy-btn");
+      btn.textContent = "Copied!";
+      setTimeout(() => (btn.textContent = "Copy JSON"), 1200);
+    });
+
+    setInterval(() => {
+      if (autoRefresh.checked) {
+        loadTelemetry();
+      }
+    }, 3000);
+
+    loadTelemetry();
+    loadNotes();
+  </script>
+</body>
+</html>
